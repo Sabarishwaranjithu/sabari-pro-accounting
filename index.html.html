@@ -1,0 +1,219 @@
+<!-- ======================= index.html (FINAL ALL-IN-ONE) ======================= -->
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Sabari Pro Accounting</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<style>
+body { margin:0; font-family:Segoe UI; background:#eef1f5; }
+.header { background:#0f172a; color:white; padding:15px; }
+.container { display:flex; }
+.sidebar { width:220px; background:#1e293b; color:white; height:100vh; padding:20px; }
+.sidebar button { width:100%; padding:10px; background:none; color:white; border:none; text-align:left; cursor:pointer; }
+.main { flex:1; padding:20px; }
+.card { background:white; padding:20px; margin:10px 0; border-radius:10px; }
+table { width:100%; border-collapse:collapse; background:white; }
+th, td { padding:10px; border-bottom:1px solid #ddd; }
+button { padding:8px; background:#16a34a; color:white; border:none; cursor:pointer; }
+.login { width:300px; margin:100px auto; background:white; padding:20px; }
+</style>
+
+</head>
+<body>
+
+<div id="loginBox" class="login">
+<h2>Login / Register</h2>
+<input id="user" placeholder="Username">
+<input id="pass" type="password" placeholder="Password">
+<button onclick="auth()">Enter</button>
+</div>
+
+<div id="app" style="display:none;">
+
+<div class="header">💼 Sabari Pro Accounting</div>
+
+<div class="container">
+
+<div class="sidebar">
+<button onclick="logout()">Logout</button>
+<button onclick="createCompany()">Switch Company</button>
+<button onclick="setCompanyDetails()">Company Details</button>
+<button onclick="openInvoice()">GST Invoice</button>
+<button onclick="downloadCSV()">Download CSV</button>
+<button onclick="downloadPDF()">Download PDF</button>
+<button onclick="showLedger()">Ledger</button>
+</div>
+
+<div class="main">
+
+<div class="card">
+<h3>Add Transaction</h3>
+<input id="desc" placeholder="Description">
+<input id="amt" type="number">
+<select id="type">
+<option value="income">Credit</option>
+<option value="expense">Debit</option>
+</select>
+<button onclick="add()">Add</button>
+</div>
+
+<div class="card">
+<h3>Transactions</h3>
+<table>
+<thead>
+<tr><th>Desc</th><th>Amount</th><th>Type</th><th>Action</th></tr>
+</thead>
+<tbody id="list"></tbody>
+</table>
+</div>
+
+<div class="card">
+<h3>Chart</h3>
+<canvas id="chart"></canvas>
+</div>
+
+</div>
+</div>
+</div>
+
+<script>
+let users = JSON.parse(localStorage.getItem("users")) || {};
+
+function auth(){
+  let u=user.value, p=pass.value;
+  if(!users[u]) users[u]=p;
+  if(users[u]===p){
+    localStorage.setItem("user",u);
+    start();
+  } else alert("Wrong password");
+  localStorage.setItem("users",JSON.stringify(users));
+}
+
+function logout(){
+  localStorage.removeItem("user");
+  location.reload();
+}
+
+let data=[], current, company="default";
+
+function start(){
+  loginBox.style.display="none";
+  app.style.display="block";
+  current=localStorage.getItem("user");
+  company=localStorage.getItem("company")||"default";
+  data=JSON.parse(localStorage.getItem(current+"_"+company))||[];
+  update();
+}
+
+function createCompany(){
+  let name = prompt("Company Name");
+  if(name){
+    localStorage.setItem("company",name);
+    company=name;
+    data=[];
+    update();
+  }
+}
+
+function setCompanyDetails(){
+  let name = prompt("Company Name");
+  let gst = prompt("GST Number");
+  let address = prompt("Address");
+  localStorage.setItem("companyInfo", JSON.stringify({name,gst,address}));
+}
+
+function add(){
+  data.push({d:desc.value,a:+amt.value,t:type.value});
+  save();
+}
+
+function save(){
+  localStorage.setItem(current+"_"+company,JSON.stringify(data));
+  update();
+}
+
+function update(){
+  list.innerHTML="";
+  let inc=0,exp=0;
+
+  data.forEach((x,i)=>{
+    let tr=document.createElement("tr");
+    tr.innerHTML=`
+    <td>${x.d}</td>
+    <td>${x.a}</td>
+    <td>${x.t}</td>
+    <td>
+      <button onclick="edit(${i})">Edit</button>
+      <button onclick="del(${i})">Del</button>
+    </td>`;
+    list.appendChild(tr);
+
+    if(x.t==="income") inc+=x.a;
+    else exp+=x.a;
+  });
+
+  drawChart(inc,exp);
+}
+
+function del(i){ data.splice(i,1); save(); }
+
+function edit(i){
+  let x=data[i];
+  desc.value=x.d;
+  amt.value=x.a;
+  type.value=x.t;
+  data.splice(i,1);
+  save();
+}
+
+function drawChart(inc,exp){
+  new Chart(document.getElementById("chart"),{
+    type:"pie",
+    data:{labels:["Income","Expense"],datasets:[{data:[inc,exp]}]}
+  });
+}
+
+function downloadCSV(){
+  let csv="Desc,Amount,Type\n";
+  data.forEach(x=>csv+=`${x.d},${x.a},${x.t}\n`);
+  let blob=new Blob([csv]);
+  let a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download="report.csv";
+  a.click();
+}
+
+function downloadPDF(){
+  const {jsPDF}=window.jspdf;
+  let doc=new jsPDF();
+  let y=10;
+  data.forEach(x=>{
+    doc.text(`${x.d} ₹${x.a}`,10,y);
+    y+=10;
+  });
+  doc.save("report.pdf");
+}
+
+function showLedger(){
+  list.innerHTML="";
+  data.forEach(x=>{
+    let tr=document.createElement("tr");
+    tr.innerHTML=`<td>${x.d}</td><td>${x.a}</td><td>${x.t}</td><td>-</td>`;
+    list.appendChild(tr);
+  });
+}
+
+function openInvoice(){
+  localStorage.setItem("invoiceData",JSON.stringify(data));
+  window.open("invoice.html");
+}
+
+if(localStorage.getItem("user")) start();
+</script>
+
+</body>
+</html>

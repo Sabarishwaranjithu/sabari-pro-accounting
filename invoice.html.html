@@ -1,0 +1,78 @@
+<!-- ======================= invoice.html ======================= -->
+<!DOCTYPE html>
+<html>
+<head>
+<title>GST Invoice</title>
+
+<style>
+body { font-family:Arial; padding:30px; }
+.invoice { border:2px solid black; padding:20px; }
+.row { display:flex; justify-content:space-between; }
+table { width:100%; border-collapse:collapse; margin-top:20px; }
+th,td { border:1px solid black; padding:10px; text-align:center; }
+.total { text-align:right; margin-top:20px; }
+</style>
+
+</head>
+<body>
+
+<div class="invoice">
+
+<h2 style="text-align:center;">GST INVOICE</h2>
+
+<div id="company"></div>
+
+<div class="row">
+<div>
+Customer: <input id="cust"><br>
+Phone: <input id="phone"><br>
+</div>
+</div>
+
+<table>
+<thead>
+<tr><th>Item</th><th>Amount</th></tr>
+</thead>
+<tbody id="items"></tbody>
+</table>
+
+<div class="total">
+<p>Subtotal: ₹ <span id="sub"></span></p>
+<p>CGST 9%: ₹ <span id="cgst"></span></p>
+<p>SGST 9%: ₹ <span id="sgst"></span></p>
+<h3>Total: ₹ <span id="total"></span></h3>
+</div>
+
+</div>
+
+<button onclick="window.print()">Print</button>
+
+<script>
+let data=JSON.parse(localStorage.getItem("invoiceData"))||[];
+let company=JSON.parse(localStorage.getItem("companyInfo"))||{};
+let sub=0;
+
+document.getElementById("company").innerHTML=`
+<b>${company.name||""}</b><br>
+GSTIN: ${company.gst||""}<br>
+${company.address||""}
+`;
+
+data.forEach(x=>{
+  let tr=document.createElement("tr");
+  tr.innerHTML=`<td>${x.d}</td><td>${x.a}</td>`;
+  items.appendChild(tr);
+  sub+=x.a;
+});
+
+let cgst=sub*0.09;
+let sgst=sub*0.09;
+
+document.getElementById("sub").innerText=sub;
+document.getElementById("cgst").innerText=cgst;
+document.getElementById("sgst").innerText=sgst;
+document.getElementById("total").innerText=sub+cgst+sgst;
+</script>
+
+</body>
+</html>
